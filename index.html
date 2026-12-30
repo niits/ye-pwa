@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#181830" />
+  <meta name="description" content="Shortcut phát âm Ye thành De và Text-to-Speech chạy offline trên Safari." />
+
+  <!-- Safari iOS PWA tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ye" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+  <title>Ye — De Shortcut &amp; Offline TTS</title>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">Ye</div>
+        <div>
+          <h1 class="brand-title">Ye Shortcut</h1>
+          <p class="brand-sub">Offline PWA · Safari TTS</p>
+        </div>
+      </div>
+      <div id="offlineBadge" class="status-pill" aria-live="polite">
+        <span class="status-dot"></span>
+        <span id="offlineText">Đang lưu offline…</span>
+      </div>
+    </header>
+
+    <!-- Big 1-tap Ye Shortcut -->
+    <section class="card shortcut-card" aria-label="Shortcut phát âm De">
+      <span class="shortcut-label">Shortcut nhanh</span>
+      <div class="ye-wrap">
+        <div id="yeRing" class="ye-ring" aria-hidden="true"></div>
+        <button id="yeBtn" class="ye-button" type="button" aria-label="Phát tiếng Ye đọc là De">
+          <span class="ye-word">Ye</span>
+          <span class="ye-phonetic">phát âm: “De”</span>
+        </button>
+      </div>
+      <div class="mode-row" role="group" aria-label="Chế độ âm thanh nút Ye">
+        <button type="button" class="mode-btn active" data-mode="auto">Tự động</button>
+        <button type="button" class="mode-btn" data-mode="tts">Safari TTS</button>
+        <button type="button" class="mode-btn" data-mode="audio">Audio “De!”</button>
+      </div>
+    </section>
+
+    <!-- General Text-to-Speech -->
+    <section class="card tts-card" aria-label="Đọc văn bản Text to Speech">
+      <div class="section-head">
+        <h2 class="section-title">Text-to-Speech</h2>
+        <span id="voiceChip" class="voice-chip">Đang tìm giọng…</span>
+      </div>
+
+      <textarea
+        id="ttsInput"
+        class="tts-input"
+        placeholder="Nhập chữ tiếng Việt cần đọc… (Ctrl/⌘ + Enter để đọc)"
+        spellcheck="false"
+      ></textarea>
+
+      <div class="tts-actions">
+        <button id="speakBtn" class="btn btn-primary" type="button">Đọc văn bản</button>
+        <button id="stopBtn" class="btn btn-danger hidden" type="button">Dừng</button>
+        <button id="clearBtn" class="btn btn-secondary" type="button" aria-label="Xóa chữ">Xóa</button>
+      </div>
+
+      <details class="settings">
+        <summary>Tùy chỉnh giọng đọc</summary>
+        <div class="settings-body">
+          <label class="field">
+            <span class="field-row"><span>Giọng hệ thống (Web Speech API)</span></span>
+            <select id="voiceSelect" class="voice-select"></select>
+          </label>
+          <label class="field">
+            <span class="field-row">
+              <span>Tốc độ đọc</span>
+              <strong id="rateVal">1.0x</strong>
+            </span>
+            <input id="rateRange" type="range" min="0.6" max="1.6" step="0.05" value="1" />
+          </label>
+          <label class="field">
+            <span class="field-row">
+              <span>Cao độ (Pitch)</span>
+              <strong id="pitchVal">1.0</strong>
+            </span>
+            <input id="pitchRange" type="range" min="0.6" max="1.6" step="0.05" value="1" />
+          </label>
+        </div>
+      </details>
+    </section>
+
+    <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+
+    <!-- Install prompt for iOS Safari / Android Chrome -->
+    <div id="installBanner" class="install-banner hidden">
+      <div id="installMsg"></div>
+      <button id="installAction" class="btn btn-secondary hidden" type="button" style="padding:7px 12px;font-size:12px;">Cài app</button>
+      <button id="installDismiss" class="install-dismiss" type="button" aria-label="Đóng">×</button>
+    </div>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>
