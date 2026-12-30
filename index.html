@@ -33,20 +33,50 @@
       </div>
     </header>
 
-    <!-- Big 1-tap Ye Shortcut -->
-    <section class="card shortcut-card" aria-label="Shortcut phát âm De">
+    <!-- Quick Shortcuts -->
+    <section class="card shortcut-card" aria-label="Shortcut phát âm nhanh">
       <span class="shortcut-label">Shortcut nhanh</span>
       <div class="ye-wrap">
         <div id="yeRing" class="ye-ring" aria-hidden="true"></div>
-        <button id="yeBtn" class="ye-button" type="button" aria-label="Phát tiếng Ye đọc là De">
+        <button
+          id="yeBtn"
+          class="ye-button shortcut-trigger"
+          type="button"
+          data-shortcut="ye"
+          aria-label="Phát tiếng Ye đọc là De"
+        >
           <span class="ye-word">Ye</span>
           <span class="ye-phonetic">phát âm: “De”</span>
         </button>
       </div>
-      <div class="mode-row" role="group" aria-label="Chế độ âm thanh nút Ye">
+
+      <div class="sub-shortcuts" role="group" aria-label="Shortcut Haha và Không">
+        <button
+          id="hahaBtn"
+          class="sub-shortcut sub-shortcut--haha shortcut-trigger"
+          type="button"
+          data-shortcut="haha"
+          aria-label="Phát tiếng Haha"
+        >
+          <span class="sub-word">Haha</span>
+          <span class="sub-sub">“Ha ha!”</span>
+        </button>
+        <button
+          id="khongBtn"
+          class="sub-shortcut sub-shortcut--khong shortcut-trigger"
+          type="button"
+          data-shortcut="khong"
+          aria-label="Phát tiếng Không"
+        >
+          <span class="sub-word">Không</span>
+          <span class="sub-sub">“Không!”</span>
+        </button>
+      </div>
+
+      <div class="mode-row" role="group" aria-label="Chế độ âm thanh nút shortcut">
         <button type="button" class="mode-btn active" data-mode="auto">Tự động</button>
         <button type="button" class="mode-btn" data-mode="tts">Safari TTS</button>
-        <button type="button" class="mode-btn" data-mode="audio">Audio “De!”</button>
+        <button type="button" class="mode-btn" data-mode="audio">Audio offline</button>
       </div>
     </section>
 

@@ -2,12 +2,31 @@
   'use strict';
 
   const STORAGE_KEY = 'ye-pwa-prefs-v1';
-  const SHORTCUT_SPEECH_TEXT = 'De';
-  const AUDIO_URL = './audio/de.mp3';
+  const SHORTCUTS = {
+    ye: {
+      label: 'Ye',
+      speechText: 'De',
+      displaySound: 'De!',
+      audioUrl: './audio/de.mp3',
+    },
+    haha: {
+      label: 'Haha',
+      speechText: 'Ha ha',
+      displaySound: 'Ha ha!',
+      audioUrl: './audio/haha.mp3',
+    },
+    khong: {
+      label: 'Không',
+      speechText: 'Không',
+      displaySound: 'Không!',
+      audioUrl: './audio/khong.mp3',
+    },
+  };
 
   const els = {
     yeBtn: document.getElementById('yeBtn'),
     yeRing: document.getElementById('yeRing'),
+    shortcutBtns: Array.from(document.querySelectorAll('.shortcut-trigger')),
     modeBtns: Array.from(document.querySelectorAll('.mode-btn')),
     ttsInput: document.getElementById('ttsInput'),
     speakBtn: document.getElementById('speakBtn'),
@@ -38,9 +57,11 @@
   let voices = [];
   let selectedVoice = null;
   let audioCtx = null;
-  let rawAudioBuffer = null;
-  let decodedAudioBuffer = null;
-  let audioBlobUrl = null;
+  const audioStore = {
+    ye: { raw: null, decoded: null, blobUrl: null },
+    haha: { raw: null, decoded: null, blobUrl: null },
+    khong: { raw: null, decoded: null, blobUrl: null },
+  };
   let deferredInstallPrompt = null;
 
   function loadPrefs() {
@@ -69,18 +90,22 @@
     els.feedback.textContent = msg;
   }
 
-  // ---- Offline Audio Buffer (for instant zero-latency "De!" playback on Safari) ----
-  async function preloadOfflineAudio() {
-    try {
-      const res = await fetch(AUDIO_URL);
-      if (!res.ok) return;
-      const buf = await res.arrayBuffer();
-      rawAudioBuffer = buf;
-      const blob = new Blob([buf], { type: 'audio/mpeg' });
-      audioBlobUrl = URL.createObjectURL(blob);
-    } catch {
-      // Will retry on demand if needed
-    }
+  // ---- Offline Audio Buffers (instant zero-latency playback on Safari) ----
+  async function preloadAllOfflineAudio() {
+    await Promise.all(
+      Object.entries(SHORTCUTS).map(async ([key, cfg]) => {
+        try {
+          const res = await fetch(cfg.audioUrl);
+          if (!res.ok) return;
+          const buf = await res.arrayBuffer();
+          audioStore[key].raw = buf;
+          const blob = new Blob([buf], { type: 'audio/mpeg' });
+          audioStore[key].blobUrl = URL.createObjectURL(blob);
+        } catch {
+          // Will fall back to direct URL if needed
+        }
+      })
+    );
   }
 
   function getAudioContext() {
@@ -91,14 +116,18 @@
     return audioCtx;
   }
 
-  function playBundledDeAudio() {
+  function playBundledAudio(key) {
+    const entry = audioStore[key];
+    const cfg = SHORTCUTS[key];
+    if (!entry || !cfg) return false;
+
     const ctx = getAudioContext();
 
     // Fast path: already decoded into AudioBuffer -> zero latency & overlapping taps work cleanly
-    if (ctx && decodedAudioBuffer) {
+    if (ctx && entry.decoded) {
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       const src = ctx.createBufferSource();
-      src.buffer = decodedAudioBuffer;
+      src.buffer = entry.decoded;
       src.playbackRate.value = Math.max(0.75, Math.min(1.4, prefs.rate));
       src.connect(ctx.destination);
       src.start(0);
@@ -106,27 +135,29 @@
     }
 
     // First tap path: unlock AudioContext synchronously inside user gesture, then decode & play
-    if (ctx && rawAudioBuffer) {
+    if (ctx && entry.raw) {
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-      ctx.decodeAudioData(rawAudioBuffer.slice(0))
+      ctx.decodeAudioData(entry.raw.slice(0))
         .then((decoded) => {
-          decodedAudioBuffer = decoded;
+          entry.decoded = decoded;
           const src = ctx.createBufferSource();
           src.buffer = decoded;
           src.playbackRate.value = Math.max(0.75, Math.min(1.4, prefs.rate));
           src.connect(ctx.destination);
           src.start(0);
         })
-        .catch(() => playHtmlAudioFallback());
+        .catch(() => playHtmlAudioFallback(key));
       return true;
     }
 
-    return playHtmlAudioFallback();
+    return playHtmlAudioFallback(key);
   }
 
-  function playHtmlAudioFallback() {
+  function playHtmlAudioFallback(key) {
+    const entry = audioStore[key];
+    const cfg = SHORTCUTS[key];
     try {
-      const audio = new Audio(audioBlobUrl || AUDIO_URL);
+      const audio = new Audio((entry && entry.blobUrl) || cfg.audioUrl);
       audio.playbackRate = Math.max(0.75, Math.min(1.4, prefs.rate));
       audio.play().catch(() => {});
       return true;
@@ -160,7 +191,6 @@
       const saved = sorted.find((v) => v.voiceURI === prefs.voiceURI);
       if (saved) return saved;
     }
-    // Prefer local offline Vietnamese voice (e.g. "Linh" on Safari iOS/macOS)
     return (
       sorted.find((v) => isVietnameseVoice(v) && v.localService) ||
       sorted.find((v) => isVietnameseVoice(v)) ||
@@ -221,7 +251,6 @@
       return false;
     }
 
-    // Cancel any ongoing speech synchronously before queuing the new utterance
     if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
       window.speechSynthesis.cancel();
     }
@@ -253,7 +282,7 @@
     utter.onerror = (e) => {
       resetUi();
       if (e.error && e.error !== 'canceled' && e.error !== 'interrupted') {
-        setFeedback(`Không phát được TTS (${e.error}). Thử chuyển sang Audio “De!”.`);
+        setFeedback(`Không phát được TTS (${e.error}). Thử chuyển sang Audio offline.`);
       }
     };
 
@@ -261,14 +290,19 @@
     return true;
   }
 
-  // ---- Ye Shortcut Action ----
-  function animateYePress() {
-    els.yeBtn.classList.add('is-pressed');
-    setTimeout(() => els.yeBtn.classList.remove('is-pressed'), 120);
+  // ---- Shortcut Actions (Ye / Haha / Không) ----
+  function animateShortcutPress(key) {
+    const btn = els.shortcutBtns.find((b) => b.dataset.shortcut === key);
+    if (btn) {
+      btn.classList.add('is-pressed');
+      setTimeout(() => btn.classList.remove('is-pressed'), 120);
+    }
 
-    els.yeRing.classList.remove('pulse');
-    void els.yeRing.offsetWidth;
-    els.yeRing.classList.add('pulse');
+    if (key === 'ye' && els.yeRing) {
+      els.yeRing.classList.remove('pulse');
+      void els.yeRing.offsetWidth;
+      els.yeRing.classList.add('pulse');
+    }
 
     if (navigator.vibrate) {
       try {
@@ -277,30 +311,33 @@
     }
   }
 
-  function triggerYeShortcut() {
-    animateYePress();
+  function triggerShortcut(key) {
+    const cfg = SHORTCUTS[key];
+    if (!cfg) return;
+
+    animateShortcutPress(key);
 
     const hasLocalViTts = hasSpeechApi && selectedVoice && isVietnameseVoice(selectedVoice);
 
     if (prefs.mode === 'audio') {
-      playBundledDeAudio();
-      setFeedback('Phát âm “De!” (Audio offline)');
+      playBundledAudio(key);
+      setFeedback(`Phát “${cfg.displaySound}” (Audio offline)`);
       return;
     }
 
     if (prefs.mode === 'tts') {
-      const ok = speakWithTts(SHORTCUT_SPEECH_TEXT, { isShortcut: true });
-      if (ok) setFeedback(`Safari TTS đọc “${SHORTCUT_SPEECH_TEXT}”`);
+      const ok = speakWithTts(cfg.speechText, { isShortcut: true });
+      if (ok) setFeedback(`Safari TTS đọc “${cfg.speechText}”`);
       return;
     }
 
-    // Auto mode: use native Vietnamese TTS if installed, otherwise instant offline "De!" clip
+    // Auto mode: use native Vietnamese TTS if installed, otherwise instant offline audio clip
     if (hasLocalViTts) {
-      speakWithTts(SHORTCUT_SPEECH_TEXT, { isShortcut: true });
-      setFeedback(`“De!” (${selectedVoice.name})`);
+      speakWithTts(cfg.speechText, { isShortcut: true });
+      setFeedback(`“${cfg.displaySound}” (${selectedVoice.name})`);
     } else {
-      playBundledDeAudio();
-      setFeedback('“De!” (Audio offline tích hợp sẵn)');
+      playBundledAudio(key);
+      setFeedback(`“${cfg.displaySound}” (Audio offline tích hợp sẵn)`);
     }
   }
 
@@ -390,7 +427,11 @@
   }
 
   // ---- Event Listeners ----
-  els.yeBtn.addEventListener('click', triggerYeShortcut);
+  els.shortcutBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      triggerShortcut(btn.dataset.shortcut);
+    });
+  });
 
   els.modeBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -399,9 +440,9 @@
       syncModeButtons();
       setFeedback(
         prefs.mode === 'audio'
-          ? 'Nút Ye dùng Audio “De!” tích hợp sẵn.'
+          ? 'Các nút shortcut dùng Audio offline tích hợp sẵn.'
           : prefs.mode === 'tts'
-            ? 'Nút Ye dùng Safari Text-to-Speech.'
+            ? 'Các nút shortcut dùng Safari Text-to-Speech.'
             : 'Chế độ tự động: ưu tiên giọng Việt trên máy, tự dự phòng Audio offline.'
       );
     });
@@ -429,11 +470,20 @@
     }
   });
 
-  // Space bar shortcut when not typing in inputs
+  // Keyboard shortcuts when not typing in inputs: Space/1 = Ye, 2 = Haha, 3 = Không
   document.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && !['TEXTAREA', 'INPUT', 'SELECT', 'BUTTON'].includes(document.activeElement?.tagName)) {
+    if (['TEXTAREA', 'INPUT', 'SELECT', 'BUTTON'].includes(document.activeElement?.tagName)) {
+      return;
+    }
+    if (e.code === 'Space' || e.key === '1') {
       e.preventDefault();
-      triggerYeShortcut();
+      triggerShortcut('ye');
+    } else if (e.key === '2') {
+      e.preventDefault();
+      triggerShortcut('haha');
+    } else if (e.key === '3') {
+      e.preventDefault();
+      triggerShortcut('khong');
     }
   });
 
@@ -462,14 +512,13 @@
   // ---- Init ----
   syncModeButtons();
   syncSliders();
-  preloadOfflineAudio();
+  preloadAllOfflineAudio();
   initServiceWorker();
   initInstallHint();
 
   if (hasSpeechApi) {
     refreshVoices();
     window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
-    // Safari iOS occasionally loads voices asynchronously without firing voiceschanged
     let tries = 0;
     const poll = setInterval(() => {
       tries += 1;

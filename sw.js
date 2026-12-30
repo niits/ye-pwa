@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ye-pwa-v1';
+const CACHE_NAME = 'ye-pwa-v2';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,8 @@ const PRECACHE_ASSETS = [
   './app.js',
   './manifest.json',
   './audio/de.mp3',
+  './audio/haha.mp3',
+  './audio/khong.mp3',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
